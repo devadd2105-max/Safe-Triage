@@ -1,0 +1,105 @@
+# Safe-Triage default rules. Each rule describes a capability, not a verdict:
+# ordinary software uses many of these functions too.
+
+rule ProcessInjection
+{
+    meta:
+        technique = "T1055"
+        description = "Can open another process, write into its memory and start a thread there"
+    imports:
+        kernel32.dll!OpenProcess
+        kernel32.dll!VirtualAllocEx
+        kernel32.dll!WriteProcessMemory
+        kernel32.dll!CreateRemoteThread
+        kernel32.dll!QueueUserAPC
+        kernel32.dll!SetThreadContext
+        ntdll.dll!NtUnmapViewOfSection
+    condition:
+        3 of imports
+}
+
+rule Keylogging
+{
+    meta:
+        technique = "T1056.001"
+        description = "Can watch keystrokes system-wide"
+    imports:
+        user32.dll!SetWindowsHookEx
+        user32.dll!GetAsyncKeyState
+        user32.dll!GetKeyboardState
+        user32.dll!GetForegroundWindow
+    condition:
+        2 of imports
+}
+
+rule DownloadAndRun
+{
+    meta:
+        technique = "T1105"
+        description = "Can download a file and start it"
+    imports:
+        urlmon.dll!URLDownloadToFile
+        wininet.dll!InternetOpenUrl
+        winhttp.dll!WinHttpOpen
+        shell32.dll!ShellExecute
+        kernel32.dll!CreateProcess
+        kernel32.dll!WinExec
+    strings:
+        $url = "http://" nocase
+        $urls = "https://" nocase
+    condition:
+        (any of imports) and ($url or $urls) and 2 of imports
+}
+
+rule RunKeyPersistence
+{
+    meta:
+        technique = "T1547.001"
+        description = "Mentions the Windows Run key and can write to the registry"
+    imports:
+        advapi32.dll!RegSetValueEx
+        advapi32.dll!RegCreateKeyEx
+    strings:
+        $run = "CurrentVersion\\Run" nocase
+        $runw = "CurrentVersion\\Run" nocase wide
+    condition:
+        any of imports and ($run or $runw)
+}
+
+rule CommandShell
+{
+    meta:
+        technique = "T1059.003"
+        description = "Contains a command line that runs cmd.exe"
+    strings:
+        $a = "cmd.exe /c" nocase
+        $b = "cmd.exe /c" nocase wide
+        $c = "cmd /c" nocase
+    condition:
+        any of strings
+}
+
+rule DebuggerCheck
+{
+    meta:
+        technique = "T1622"
+        description = "Checks whether a debugger is attached, which malware uses to hide from analysts"
+    imports:
+        kernel32.dll!IsDebuggerPresent
+        kernel32.dll!CheckRemoteDebuggerPresent
+        ntdll.dll!NtQueryInformationProcess
+    condition:
+        any of imports
+}
+
+rule PackerLayout
+{
+    meta:
+        technique = "T1027.002"
+        description = "Looks compressed or packed: very high entropy and a tiny import list"
+    strings:
+        $upx = "UPX!"
+        $upx0 = "UPX0"
+    condition:
+        (max_entropy > 7.2 and imports_count <= 5) or any of strings
+}
