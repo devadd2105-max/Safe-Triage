@@ -1,0 +1,71 @@
+{
+  "name": "Safe-Triage",
+  "slug": "safe-triage",
+  "repo": "devadd2105-max/Safe-Triage",
+  "tagline": "A first look at a Windows program, without ever running it.",
+  "banner_tagline": "A first look at a Windows program, without ever running it",
+  "summary": "Safe-Triage reads a program's structure, imports and text, runs rules written in its own small YARA-style language, and says which MITRE ATT&CK techniques the program could carry out. Pure Python 3.10+, with a PE parser written from Microsoft's file format specification.",
+  "chips": ["T1055", "T1056.001", "T1105", "T1547.001", "T1027.002", "PE format"],
+  "stats": [
+    {"value": "24/24", "label": "real Windows files where the parser matches pefile", "note": "sections, imports, entry point"},
+    {"value": "6,000", "label": "damaged files analysed with no crashes"},
+    {"value": "0 of 24", "label": "real harmless programs called suspicious"},
+    {"value": "7", "label": "ATT&CK-mapped rules included"}
+  ],
+  "sections": [
+    {"id": "reports", "title": "what it reports", "blocks": [
+      {"type": "log", "items": [
+        {"tag": "info", "label": "IDENTITY", "text": "MD5, SHA-1, SHA-256 and the import hash (imphash), which groups files built from the same source."},
+        {"tag": "info", "label": "STRUCTURE", "text": "CPU, GUI or console, build time, signature present or not, each section's permissions and entropy, appended data, TLS callbacks."},
+        {"tag": "info", "label": "TEXT", "text": "ASCII and UTF-16 strings, with URLs, IP addresses, registry keys and file paths pulled out."},
+        {"tag": "info", "label": "CHECKS", "text": "Writable and executable sections, very high entropy, packer section names, a start address outside `.text`, missing ASLR or DEP, a build time in the future, damaged headers."}]},
+      {"type": "table", "head": ["Rule", "Technique", "Fires when"], "rows": [
+        ["ProcessInjection", "[T1055](https://attack.mitre.org/techniques/T1055/)", "3 of OpenProcess, VirtualAllocEx, WriteProcessMemory, CreateRemoteThread, QueueUserAPC, SetThreadContext, NtUnmapViewOfSection"],
+        ["Keylogging", "[T1056.001](https://attack.mitre.org/techniques/T1056/001/)", "2 of SetWindowsHookEx, GetAsyncKeyState, GetKeyboardState, GetForegroundWindow"],
+        ["DownloadAndRun", "[T1105](https://attack.mitre.org/techniques/T1105/)", "2 download or launch functions plus a URL in the file"],
+        ["RunKeyPersistence", "[T1547.001](https://attack.mitre.org/techniques/T1547/001/)", "a registry write function plus the text `CurrentVersion\\Run`"],
+        ["CommandShell", "[T1059.003](https://attack.mitre.org/techniques/T1059/003/)", "the text `cmd.exe /c`"],
+        ["DebuggerCheck", "[T1622](https://attack.mitre.org/techniques/T1622/)", "IsDebuggerPresent and similar"],
+        ["PackerLayout", "[T1027.002](https://attack.mitre.org/techniques/T1027/002/)", "entropy above 7.2 with 5 imports or fewer, or UPX markers"]]}
+    ]},
+    {"id": "rules", "title": "writing rules", "blocks": [
+      {"type": "code", "lines": [
+        "rule ProcessInjection",
+        "{",
+        "    meta:",
+        "        technique = \"T1055\"",
+        "    imports:",
+        "        kernel32.dll!VirtualAllocEx",
+        "        kernel32.dll!WriteProcessMemory",
+        "    strings:",
+        "        $a = \"cmd.exe /c\" nocase",
+        "        $h = { 4D 5A ?? 00 }",
+        "    condition:",
+        "        all of imports or ($a and not signed and filesize < 2000000)",
+        "}"]},
+      {"type": "p", "text": "Conditions support `and`, `or`, `not`, brackets, `any`/`all`/`N of`, the flags `signed`, `aslr`, `dep`, `dll`, and comparisons on `filesize`, `sections`, `imports_count`, `max_entropy` and `overlay`. A mistake in a rule is reported with the rule's name instead of crashing."}
+    ]},
+    {"id": "tested", "title": "how it was tested", "blocks": [
+      {"type": "log", "items": [
+        {"tag": "ok", "label": "PASS", "text": "**Parser accuracy:** on 24 real Windows programs and DLLs from open-source tools, sections, imports and entry point match the established `pefile` library on **24 of 24**."},
+        {"tag": "ok", "label": "PASS", "text": "**Damaged files:** 6,000 copies of the samples with random bytes overwritten or the end cut off ran through the whole analyser with **no crashes**."},
+        {"tag": "ok", "label": "PASS", "text": "**Real harmless programs:** of the same 24 files, **20 look ordinary, 4 are worth a closer look and none are called suspicious**."},
+        {"tag": "info", "label": "NOTE", "text": "Each of the six built samples triggers exactly the rule it was built for. That only proves the rules work as written, since the samples were made to match them."}]}
+    ]},
+    {"id": "limits", "title": "honest limits", "blocks": [
+      {"type": "log", "items": [
+        {"tag": "warn", "label": "LIMIT", "text": "**DebuggerCheck is noisy.** It fired on 15 of the 24 real harmless files, because Microsoft's C runtime calls IsDebuggerPresent in almost every program."},
+        {"tag": "warn", "label": "LIMIT", "text": "**Imports can be hidden.** Real malware often loads functions by name at run time, so import rules miss it."},
+        {"tag": "warn", "label": "LIMIT", "text": "**No real malware was used.** That belongs in an isolated lab with permission. The next step is scoring the rules on EMBER's feature files, which contain no runnable code."}]}
+    ]},
+    {"id": "run", "title": "run it", "blocks": [
+      {"type": "code", "lines": [
+        "$ python -m triage samples",
+        "$ python -m triage scan samples/*",
+        "$ python -m triage scan some.exe --json",
+        "$ python -m unittest discover -s tests"]},
+      {"type": "log", "items": [
+        {"tag": "ok", "label": "SAFE", "text": "Safe-Triage only reads bytes. It never runs, unpacks or loads the file it examines. The test programs it builds contain a single `ret` instruction as their only code."}]}
+    ]}
+  ]
+}

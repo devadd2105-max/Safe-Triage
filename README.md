@@ -1,3 +1,9 @@
+<!-- terminal-header:start -->
+<p align="center"><img src="assets/banner.svg" alt="Safe-Triage: A first look at a Windows program, without ever running it" width="100%"></p>
+
+<p align="center"><a href="https://devadd2105-max.github.io/Safe-Triage/"><b>Project page</b></a> · <a href="https://devadd2105-max.github.io/Safe-Triage/#run">Run it</a> · <a href="https://devadd2105-max.github.io/">Portfolio</a> · Built by Balamurugan <b>Devadarshan</b></p>
+<!-- terminal-header:end -->
+
 # Safe-Triage
 
 Safe-Triage takes a first look at a Windows program without ever running it. It reads the file's structure, imports and text, runs a set of rules written in its own small YARA-style language, and says which MITRE ATT&CK techniques the program *could* carry out. It is the first step an analyst takes before deciding whether a file needs a sandbox.

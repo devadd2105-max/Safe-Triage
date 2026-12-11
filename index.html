@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safe-Triage: A first look at a Windows program, without ever running it.</title>
+<meta name="description" content="Safe-Triage reads a program&#x27;s structure, imports and text, runs rules written in its own small YARA-style language, and says which MITRE ATT&amp;CK techniques the program could carry out. Pure Python 3.10+, with a PE parser written from Microsoft&#x27;s file format specification.">
+<meta name="author" content="Balamurugan Devadarshan">
+<meta name="theme-color" content="#060b1f">
+<meta property="og:title" content="Safe-Triage: A first look at a Windows program, without ever running it.">
+<meta property="og:description" content="Safe-Triage reads a program&#x27;s structure, imports and text, runs rules written in its own small YARA-style language, and says which MITRE ATT&amp;CK techniques the program could carry out. Pure Python 3.10+, with a PE parser written from Microsoft&#x27;s file format specification.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/terminal.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="who" href="https://devadd2105-max.github.io/"><span class="logo">BD</span><span><b>devadarshan</b>@sec:~/safe-triage</span></a>
+  <nav class="nav" aria-label="On this page"><a href="#reports">what it reports</a><a href="#rules">writing rules</a><a href="#tested">how it was tested</a><a href="#limits">honest limits</a><a href="#run">run it</a></nav>
+</div></header>
+<main id="main" class="wrap">
+  <div class="term">
+    <div class="tb" aria-hidden="true"><i></i><i></i><i></i><span>~/safe-triage — bash</span></div>
+    <div class="body">
+      <p class="prompt" aria-hidden="true"><b>$</b> ./safe-triage --about<span class="cursor"></span></p>
+      <h1>Safe-Triage</h1>
+      <p class="tagline">A first look at a Windows program, without ever running it.</p>
+      <p class="summary">Safe-Triage reads a program's structure, imports and text, runs rules written in its own small YARA-style language, and says which MITRE ATT&amp;CK techniques the program could carry out. Pure Python 3.10+, with a PE parser written from Microsoft's file format specification.</p>
+      <ul class="chips" aria-label="ATT&amp;CK techniques and tools"><li>T1055</li><li>T1056.001</li><li>T1105</li><li>T1547.001</li><li>T1027.002</li><li>PE format</li></ul>
+      <div class="actions">
+        <a class="btn pri" href="https://github.com/devadd2105-max/Safe-Triage">View the code</a>
+        <a class="btn sec" href="#run">Run it</a>
+      </div>
+    </div>
+  </div>
+  <ul class="stats" aria-label="Key results"><li class="stat"><div class="v">24/24</div><div class="l">real Windows files where the parser matches pefile</div><div class="n">sections, imports, entry point</div></li><li class="stat"><div class="v">6,000</div><div class="l">damaged files analysed with no crashes</div></li><li class="stat"><div class="v">0 of 24</div><div class="l">real harmless programs called suspicious</div></li><li class="stat"><div class="v">7</div><div class="l">ATT&amp;CK-mapped rules included</div></li></ul>
+  <section id="reports" aria-labelledby="h-reports"><h2 id="h-reports">what it reports</h2><ul class="log"><li><span class="tag info">IDENTITY</span><span>MD5, SHA-1, SHA-256 and the import hash (imphash), which groups files built from the same source.</span></li><li><span class="tag info">STRUCTURE</span><span>CPU, GUI or console, build time, signature present or not, each section's permissions and entropy, appended data, TLS callbacks.</span></li><li><span class="tag info">TEXT</span><span>ASCII and UTF-16 strings, with URLs, IP addresses, registry keys and file paths pulled out.</span></li><li><span class="tag info">CHECKS</span><span>Writable and executable sections, very high entropy, packer section names, a start address outside <code>.text</code>, missing ASLR or DEP, a build time in the future, damaged headers.</span></li></ul><div class="tbl"><table><thead><tr><th scope="col">Rule</th><th scope="col">Technique</th><th scope="col">Fires when</th></tr></thead><tbody><tr><td>ProcessInjection</td><td><a href="https://attack.mitre.org/techniques/T1055/">T1055</a></td><td>3 of OpenProcess, VirtualAllocEx, WriteProcessMemory, CreateRemoteThread, QueueUserAPC, SetThreadContext, NtUnmapViewOfSection</td></tr><tr><td>Keylogging</td><td><a href="https://attack.mitre.org/techniques/T1056/001/">T1056.001</a></td><td>2 of SetWindowsHookEx, GetAsyncKeyState, GetKeyboardState, GetForegroundWindow</td></tr><tr><td>DownloadAndRun</td><td><a href="https://attack.mitre.org/techniques/T1105/">T1105</a></td><td>2 download or launch functions plus a URL in the file</td></tr><tr><td>RunKeyPersistence</td><td><a href="https://attack.mitre.org/techniques/T1547/001/">T1547.001</a></td><td>a registry write function plus the text <code>CurrentVersion\Run</code></td></tr><tr><td>CommandShell</td><td><a href="https://attack.mitre.org/techniques/T1059/003/">T1059.003</a></td><td>the text <code>cmd.exe /c</code></td></tr><tr><td>DebuggerCheck</td><td><a href="https://attack.mitre.org/techniques/T1622/">T1622</a></td><td>IsDebuggerPresent and similar</td></tr><tr><td>PackerLayout</td><td><a href="https://attack.mitre.org/techniques/T1027/002/">T1027.002</a></td><td>entropy above 7.2 with 5 imports or fewer, or UPX markers</td></tr></tbody></table></div></section><section id="rules" aria-labelledby="h-rules"><h2 id="h-rules">writing rules</h2><pre><code>rule ProcessInjection
+{
+    meta:
+        technique = &quot;T1055&quot;
+    imports:
+        kernel32.dll!VirtualAllocEx
+        kernel32.dll!WriteProcessMemory
+    strings:
+        $a = &quot;cmd.exe /c&quot; nocase
+        $h = { 4D 5A ?? 00 }
+    condition:
+        all of imports or ($a and not signed and filesize &lt; 2000000)
+}</code></pre><p>Conditions support <code>and</code>, <code>or</code>, <code>not</code>, brackets, <code>any</code>/<code>all</code>/<code>N of</code>, the flags <code>signed</code>, <code>aslr</code>, <code>dep</code>, <code>dll</code>, and comparisons on <code>filesize</code>, <code>sections</code>, <code>imports_count</code>, <code>max_entropy</code> and <code>overlay</code>. A mistake in a rule is reported with the rule's name instead of crashing.</p></section><section id="tested" aria-labelledby="h-tested"><h2 id="h-tested">how it was tested</h2><ul class="log"><li><span class="tag ok">PASS</span><span><strong>Parser accuracy:</strong> on 24 real Windows programs and DLLs from open-source tools, sections, imports and entry point match the established <code>pefile</code> library on <strong>24 of 24</strong>.</span></li><li><span class="tag ok">PASS</span><span><strong>Damaged files:</strong> 6,000 copies of the samples with random bytes overwritten or the end cut off ran through the whole analyser with <strong>no crashes</strong>.</span></li><li><span class="tag ok">PASS</span><span><strong>Real harmless programs:</strong> of the same 24 files, <strong>20 look ordinary, 4 are worth a closer look and none are called suspicious</strong>.</span></li><li><span class="tag info">NOTE</span><span>Each of the six built samples triggers exactly the rule it was built for. That only proves the rules work as written, since the samples were made to match them.</span></li></ul></section><section id="limits" aria-labelledby="h-limits"><h2 id="h-limits">honest limits</h2><ul class="log"><li><span class="tag warn">LIMIT</span><span><strong>DebuggerCheck is noisy.</strong> It fired on 15 of the 24 real harmless files, because Microsoft's C runtime calls IsDebuggerPresent in almost every program.</span></li><li><span class="tag warn">LIMIT</span><span><strong>Imports can be hidden.</strong> Real malware often loads functions by name at run time, so import rules miss it.</span></li><li><span class="tag warn">LIMIT</span><span><strong>No real malware was used.</strong> That belongs in an isolated lab with permission. The next step is scoring the rules on EMBER's feature files, which contain no runnable code.</span></li></ul></section><section id="run" aria-labelledby="h-run"><h2 id="h-run">run it</h2><pre><code><span class="p">$ </span>python -m triage samples
+<span class="p">$ </span>python -m triage scan samples/*
+<span class="p">$ </span>python -m triage scan some.exe --json
+<span class="p">$ </span>python -m unittest discover -s tests</code></pre><ul class="log"><li><span class="tag ok">SAFE</span><span>Safe-Triage only reads bytes. It never runs, unpacks or loads the file it examines. The test programs it builds contain a single <code>ret</code> instruction as their only code.</span></li></ul></section>
+</main>
+<footer><div class="wrap">
+  <span>Built by Balamurugan <b>Devadarshan</b></span>
+  <span><a href="https://devadd2105-max.github.io/">Portfolio</a> · <a href="https://github.com/devadd2105-max/Safe-Triage">Source on GitHub</a></span>
+</div></footer>
+</body>
+</html>
