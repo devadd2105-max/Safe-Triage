@@ -50,7 +50,7 @@
         {"tag": "ok", "label": "PASS", "text": "**Parser accuracy:** on 24 real Windows programs and DLLs from open-source tools, sections, imports and entry point match the established `pefile` library on **24 of 24**."},
         {"tag": "ok", "label": "PASS", "text": "**Damaged files:** 6,000 copies of the samples with random bytes overwritten or the end cut off ran through the whole analyser with **no crashes**."},
         {"tag": "ok", "label": "PASS", "text": "**Real harmless programs:** of the same 24 files, **20 look ordinary, 4 are worth a closer look and none are called suspicious**."},
-        {"tag": "info", "label": "NOTE", "text": "Each of the six built samples triggers exactly the rule it was built for. That only proves the rules work as written, since the samples were made to match them."}]}
+        {"tag": "info", "label": "NOTE", "text": "The six built samples trigger exactly the rules they were built for. That only proves the rules work as written, since the samples were made to match them."}]}
     ]},
     {"id": "limits", "title": "honest limits", "blocks": [
       {"type": "log", "items": [

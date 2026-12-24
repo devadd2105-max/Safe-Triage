@@ -65,10 +65,11 @@ Conditions support `and`, `or`, `not`, brackets, `any`/`all`/`N of imports|strin
 - **Parser accuracy:** on 24 different real Windows programs and DLLs found inside open-source tools (Python launchers from pip and setuptools, ripgrep, Maven's jansi, Node helpers), the parser's sections, imports and entry point match the established `pefile` library on **24 of 24**. The import hash matches `pefile` on every test sample.
 - **Damaged files:** 6,000 copies of the samples with random bytes overwritten or the end cut off ran through the whole analyser with **no crashes**. Counts read from the file are capped and every read is bounds-checked.
 - **Real harmless programs:** of the same 24 files, **20 look ordinary, 4 are worth a closer look and none are called suspicious**.
-- **Lookalike samples:** each of the six built samples triggers exactly the rule it was built for, and the plain console program triggers none. That only proves the rules work as written, since the samples were made to match them.
+- **Lookalike samples:** the six built programs trigger exactly the rules they were built for (the downloader sample triggers three, the plain console program none). That only proves the rules work as written, since the samples were made to match them.
 
 ## Honest limits
 
+- **One rule alone does not change the verdict.** A matched rule adds 2 points and 2 still reads as "looks ordinary", so the injector and keylogger samples match their rules and are called ordinary. Read the rules listed, not only the verdict.
 - **DebuggerCheck is noisy.** It fired on 15 of the 24 real harmless files, because Microsoft's C runtime calls IsDebuggerPresent in almost every program. Rules describe what a program can do, not whether it is bad.
 - **Imports can be hidden.** Real malware often loads functions by name at run time, so import rules miss it. The packing checks catch some of that, but not all.
 - **No real malware was used.** Testing on real samples belongs in an isolated lab with permission, not on a laptop. The next step would be scoring the rules on a public, labelled dataset such as EMBER's feature files, which contain no runnable code.
@@ -76,7 +77,7 @@ Conditions support `and`, `or`, `not`, brackets, `any`/`all`/`N of imports|strin
 
 ## Safety
 
-Safe-Triage only reads bytes. It never runs, unpacks or loads the file it examines. The test programs it builds contain a single `ret` instruction as their only code, so they do nothing if someone runs them; only their import lists, strings and section layout look like the behaviour being tested.
+Safe-Triage only reads bytes. It never runs, unpacks or loads the file it examines. The test programs it builds return at once (their entry point is a single `ret` instruction), so they do nothing if someone runs them; only their import lists, strings and section layout look like the behaviour being tested.
 
 ## Layout
 
